@@ -1,0 +1,8 @@
+#!/bin/sh
+# EVY guard: unlink moves its one file into EVY's trash, as the guard's rm does. Without $EVY_TRASH, or given
+# anything but one file, it is the system's own unlink.
+
+if [ -n "$EVY_TRASH" ] && [ $# -eq 1 ] && [ "$1" != "--" ] && { [ -f "$1" ] || [ -L "$1" ]; }; then
+  exec "$(dirname -- "$0")/rm" -- "$1"
+fi
+exec /usr/bin/unlink "$@"

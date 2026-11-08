@@ -1,0 +1,130 @@
+#!/bin/sh
+# EVY guard: an rm that moves what it is given into EVY's trash instead of deleting it.
+#
+# EVY puts this folder first on PATH for the commands an agent runs that delete files, so "rm", "xargs rm" and
+# "find -exec rm" all land here. Each file or folder is moved into $EVY_TRASH and named in $EVY_TRASH/trashed.tsv
+# (original path, a tab, where it is kept), so the run's receipt lists it and EVY can put it back for 30 days.
+# Temporary folders, EVY's own trash and folders a build makes again by itself are deleted for real.
+# Without $EVY_TRASH it is the system's own rm.
+
+real=/bin/rm
+[ -n "$EVY_TRASH" ] || exec "$real" "$@"
+
+# Options as macOS's rm reads them, ending at the first operand. Anything this guard does not know goes to the real rm.
+for word in "$@"; do
+  case "$word" in
+    --) break ;;
+    --recursive | --force | --dir | --verbose | --interactive) ;;
+    --*) exec "$real" "$@" ;;
+    -) break ;;
+    -*)
+      letters=${word#-}
+      while [ -n "$letters" ]; do
+        rest=${letters#?}
+        letter=${letters%"$rest"}
+        case "$letter" in
+          r | R | f | i | I | d | v | P) ;;
+          *) exec "$real" "$@" ;;
+        esac
+        letters=$rest
+      done
+      ;;
+    *) break ;;
+  esac
+done
+
+recursive=0
+force=0
+dirs=0
+verbose=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --) shift; break ;;
+    --recursive) recursive=1 ;;
+    --force) force=1 ;;
+    --dir) dirs=1 ;;
+    --verbose) verbose=1 ;;
+    --interactive) ;;
+    -) break ;;
+    -*)
+      case "$1" in *r* | *R*) recursive=1 ;; esac
+      case "$1" in *f*) force=1 ;; esac
+      case "$1" in *d*) dirs=1 ;; esac
+      case "$1" in *v*) verbose=1 ;; esac
+      ;;
+    *) break ;;
+  esac
+  shift
+done
+
+if [ $# -eq 0 ]; then
+  [ $force -eq 1 ] && exit 0
+  echo "usage: rm [-f | -i] [-dIPRrvWx] file ..." >&2
+  exit 64
+fi
+
+status=0
+count=0
+for target in "$@"; do
+  if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+    if [ $force -eq 0 ]; then
+      echo "rm: $target: No such file or directory" >&2
+      status=1
+    fi
+    continue
+  fi
+  name=$(basename -- "$target")
+  case "$name" in
+    . | .. | /)
+      echo "rm: \".\" and \"..\" may not be removed" >&2
+      status=1
+      continue
+      ;;
+  esac
+  if [ -d "$target" ] && [ ! -L "$target" ] && [ $recursive -eq 0 ]; then
+    if [ $dirs -eq 1 ]; then
+      rmdir -- "$target" || status=1
+    else
+      echo "rm: $target: is a directory" >&2
+      status=1
+    fi
+    continue
+  fi
+  parent=$(cd -P -- "$(dirname -- "$target")" 2>/dev/null && pwd -P) || parent=""
+  if [ -z "$parent" ]; then
+    "$real" -rf -- "$target" || status=1
+    continue
+  fi
+  full="${parent%/}/$name"
+
+  # Deleted for real: temporary files, EVY's own trash, and folders a build or an install makes again by itself
+  forget=0
+  case "$full" in
+    /tmp/* | /private/tmp/* | /var/folders/* | /private/var/folders/*) forget=1 ;;
+  esac
+  if [ -n "$TMPDIR" ]; then
+    case "$full" in "${TMPDIR%/}"/*) forget=1 ;; esac
+  fi
+  if [ -n "$EVY_TRASH_ROOT" ]; then
+    case "$full" in "${EVY_TRASH_ROOT%/}"/*) forget=1 ;; esac
+  fi
+  case "$name" in
+    node_modules | .venv | venv | __pycache__ | .next | .turbo | .parcel-cache | DerivedData | .build | .pytest_cache | .mypy_cache | .ruff_cache) forget=1 ;;
+  esac
+  if [ $forget -eq 1 ]; then
+    "$real" -rf -- "$target" || status=1
+    [ $verbose -eq 1 ] && echo "$target"
+    continue
+  fi
+
+  count=$((count + 1))
+  keep="$EVY_TRASH/$(date +%Y%m%d-%H%M%S)-$$-$count"
+  if mkdir -p -- "$keep" && mv -- "$target" "$keep/$name"; then
+    printf '%s\t%s\n' "$full" "$keep/$name" >>"$EVY_TRASH/trashed.tsv"
+    [ $verbose -eq 1 ] && echo "$target"
+  else
+    echo "rm: $target: could not move it to EVY's trash" >&2
+    status=1
+  fi
+done
+exit $status
