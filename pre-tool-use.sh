@@ -96,7 +96,7 @@ case "$tool" in
       *) top=$folder ;;
     esac
     shown=$(printf '%s' "$top" | sed "s#^$HOME#~#")
-    deny "EVY keeps this task's writes inside the space's folders, and $what is outside them. Save it inside the space's folder or the folder you work in instead. If the task cannot be done without writing in $shown, ask the person with EVY's ask tool, passing folder: \"$shown\", and stop: EVY shows them Allow for this task, and you are resumed with that folder open."
+    deny "EVY keeps this task's writes inside the space's folders, and $what is outside them. Save it inside the space's folder or the folder you work in instead. If the task cannot be done without writing in $shown, ask the person with EVY's ask tool, passing folder: \"$shown\" (or each folder it needs in folders, as narrow as it can be) with what, today, undo, then and kept for the card, and stop: EVY shows them Allow for this task, and you are resumed with that folder open."
     ;;
 esac
 [ "$tool" = "Bash" ] || exit 0

@@ -27,7 +27,14 @@ Writes are allowed in:
 - the space's folder and the folders linked to the space
 - the folder the run works in, and the git folders of those folders, so code can be committed
 - any folder you allowed for this one task (the agent asks, you click Allow for this task)
-- the places the agent itself needs to work: its own settings and session folders (`~/.claude`, `~/.codex`, `~/.hermes`), the caches of package managers and build tools, temp folders, and EVY's own app folder, where its trash is
+- the run's own folder and its own trash folder inside EVY's app folder
+- the places the agent itself needs to work: its own settings and session folders (`~/.claude`, `~/.codex`, `~/.hermes`), the caches of package managers and build tools, and temp folders
+
+Never writable, whatever folders a run brings:
+
+- EVY's own app folder (`~/Library/Application Support/EVY`): its plugin, the browser runs use, this guard, the runner's settings, and the snapshots and trash undo reads. Only the run's own two folders in it are open
+- what Claude Code runs in every later session: `~/.claude/settings.json`, `~/.claude/settings.local.json`, `~/.claude/hooks`, and its plugins' code with the lists that say where each is (`~/.claude/plugins/cache`, `marketplaces`, `installed_plugins.json`, `known_marketplaces.json`)
+- `~/Library`, `~/Library/Application Support`, `~/.claude` and `~/.claude/plugins` themselves cannot be moved or replaced, so none of the above can be moved aside and back
 
 Everything else is refused: the rest of Documents, the Desktop, Downloads and the rest of your home folder. Reading and the network stay open in this version.
 
@@ -56,7 +63,7 @@ EVY Desktop's About window shows the guard's version and checksum. To get the sa
 ```sh
 git clone https://github.com/banzai2k/evy-guard
 cd evy-guard
-git checkout v1.0.0   # the version your About window shows
+git checkout v1.1.0   # the version your About window shows
 ./checksum.sh
 ```
 
